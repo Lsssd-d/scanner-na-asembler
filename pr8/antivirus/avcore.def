@@ -1,0 +1,5 @@
+LIBRARY avcore
+EXPORTS
+    av_find
+    av_scan_file
+    av_extra
