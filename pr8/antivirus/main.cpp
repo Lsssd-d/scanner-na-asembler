@@ -76,6 +76,15 @@ fs::path askFolder() {
     }
 }
 
+// Вызывает функцию варианта для первых 1 МиБ файла
+int64_t callExtra(const fs::path& file) {
+    std::vector<uint8_t> data(1024 * 1024);
+    std::ifstream in(file, std::ios::binary);
+    in.read(reinterpret_cast<char*>(data.data()), data.size());
+    return av_extra(data.data(), static_cast<uint64_t>(in.gcount()),
+                    signature.data(), signature.size());
+}
+
 // ---------- Действия с найденным файлом ----------
 
 bool moveToQuarantine(const fs::path& file) {
@@ -107,6 +116,7 @@ void handleThreat(const fs::path& file, int64_t offset) {
 
     std::cout << "\n[УГРОЗА] " << toText(file)
               << "\n    смещение сигнатуры: " << offset
+              << "\n    функция варианта: " << callExtra(file)
               << "\n    размер файла: " << fileSize << " байт\n"
               << "  1 — переместить в карантин\n"
               << "  2 — удалить\n"

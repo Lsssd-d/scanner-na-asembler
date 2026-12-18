@@ -69,7 +69,7 @@ int main() {
     check("пустая сигнатура", av_find(sig.data(), m, empty.data(), 0), -1);
     check("буфер короче сигнатуры", av_find(sig.data(), m - 1, sig.data(), m), -1);
 
-    // --- 2. Подготовка файлов testdata (Таблица 8.3, с. 190) ---
+    // --- 2. Подготовка файлов testdata ---
     writeFile(dir / "clean.txt", std::vector<uint8_t>(100, 'A'));
     writeFile(dir / "empty.bin", {});
 
@@ -85,7 +85,6 @@ int main() {
     tricky.insert(tricky.end(), sig.begin(), sig.end());
     writeFile(dir / "tricky.bin", tricky);
 
-    // Сигнатура на границе блока 1 МиБ (1048576 - 3 = 1048573)
     std::vector<uint8_t> border(1048576 + 100, 0x33);
     std::copy(sig.begin(), sig.end(), border.begin() + 1048573);
     writeFile(dir / "border.bin", border);
@@ -94,11 +93,11 @@ int main() {
     std::copy(sig.begin(), sig.end(), subFile.begin() + 10);
     writeFile(dir / L"sub" / L"отчёт.bin", subFile);
 
-    // Файл с 3 вхождениями сигнатуры для проверки av_extra (вариант 1)
-    std::vector<uint8_t> varData(100, 0x55);
-    std::copy(sig.begin(), sig.end(), varData.begin() + 5);
-    std::copy(sig.begin(), sig.end(), varData.begin() + 40);
-    std::copy(sig.begin(), sig.end(), varData.begin() + 80);
+    // Файл variant.bin для Таблицы 8.9 (вариант 1: первое вхождение на 16, всего 3)
+    std::vector<uint8_t> varData(80, 0x00);
+    std::copy(sig.begin(), sig.end(), varData.begin() + 16);
+    std::copy(sig.begin(), sig.end(), varData.begin() + 30);
+    std::copy(sig.begin(), sig.end(), varData.begin() + 60);
     writeFile(dir / "variant.bin", varData);
 
     // --- 3. Тесты av_scan_file ---
@@ -111,7 +110,20 @@ int main() {
     check("tricky.bin", av_scan_file((dir / "tricky.bin").c_str(), sig.data(), m), 4);
     check("border.bin", av_scan_file((dir / "border.bin").c_str(), sig.data(), m), 1048573);
     check("sub\\отчёт.bin", av_scan_file((dir / L"sub" / L"отчёт.bin").c_str(), sig.data(), m), 10);
+    check("variant.bin", av_scan_file((dir / "variant.bin").c_str(), sig.data(), m), 16);
     check("несуществующий файл", av_scan_file((dir / "no_such_file.bin").c_str(), sig.data(), m), -2);
+
+    // --- 4. Тесты av_extra (Вариант 1: число вхождений) ---
+    std::cout << "\n--- av_extra (Вариант 1) ---\n";
+    check("extra: нет вхождений", av_extra(atEnd.data(), 5, sig.data(), m), 0);
+    check("extra: пустой буфер", av_extra(empty.data(), 0, sig.data(), m), 0);
+    check("extra: 1 вхождение", av_extra(sig.data(), m, sig.data(), m), 1);
+
+    // Проверка перекрытия из методички: в "aaaaa" сигнатура "aa" встречается 4 раза
+    std::vector<uint8_t> ovBuf(5, 'a');
+    std::vector<uint8_t> ovSig(2, 'a');
+    check("extra: перекрытия (aaaaa / aa = 4)", av_extra(ovBuf.data(), ovBuf.size(), ovSig.data(), ovSig.size()), 4);
+    check("extra: variant.bin (3 вхождения)", av_extra(varData.data(), varData.size(), sig.data(), m), 3);
 
     std::cout << "\nПройдено проверок: " << passed << " из " << total
               << (passed == total ? " — ВСЁ ВЕРНО\n" : " — ЕСТЬ ОШИБКИ\n");
